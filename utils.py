@@ -1,3 +1,4 @@
+
 import numpy as np
 import torch, os
 from torch import nn as nn
@@ -6,7 +7,9 @@ import pandas as pd
 import math
 import argparse
 
+
 class CombinedEmbed(nn.Module):
+    """Embed value-time pairs into a single token embedding by adding them."""
     def __init__(self, rec_len=25, embed_dim=64, norm_layer=None, special_tokens=0):
         super().__init__()
         self.rec_len = rec_len
@@ -17,30 +20,35 @@ class CombinedEmbed(nn.Module):
         self.special_tokens = special_tokens
 
     def forward(self, x):
+        # x shape: [B, 1, L] where L contains alternating value and time
         B, _, L = x.shape
+
         process_length = L - (L % 2)
-        
+
         val_indices = torch.arange(0, process_length, 2, device=x.device)
         time_indices = torch.arange(1, process_length, 2, device=x.device)
-        
-        vals = torch.index_select(x, 2, val_indices)
-        times = torch.index_select(x, 2, time_indices)
-        
-        val_embed = self.val_proj(vals)
-        time_embed = self.time_proj(times)
-        x = val_embed + time_embed
-        
+
+        vals = torch.index_select(x, 2, val_indices)   # [B, 1, L/2]
+        times = torch.index_select(x, 2, time_indices) # [B, 1, L/2]
+
+        val_embed = self.val_proj(vals)   # [B, embed_dim, L/2]
+        time_embed = self.time_proj(times) # [B, embed_dim, L/2]
+
+        x = val_embed + time_embed  # [B, embed_dim, L/2]
+
         if L % 2 != 0:
             last_idx = torch.tensor([L-1], device=x.device)
             last_element = torch.index_select(x, 2, last_idx)
             last_embed = self.val_proj(last_element)
             x = torch.cat([x, last_embed], dim=2)
-        
+
         x = x.transpose(1, 2)
         x = self.norm(x)
         return x
-        
+
+
 class MaskEmbed(nn.Module):
+    """Record to mask embedding."""
     def __init__(self, rec_len=25, embed_dim=64, norm_layer=None):
         super().__init__()
         self.rec_len = rec_len
@@ -54,7 +62,9 @@ class MaskEmbed(nn.Module):
         x = self.norm(x)
         return x
 
+
 class ActiveEmbed(nn.Module):
+    """Record to active (sinusoidal) embedding."""
     def __init__(self, rec_len=25, embed_dim=64, norm_layer=None):
         super().__init__()
         self.rec_len = rec_len
@@ -69,28 +79,36 @@ class ActiveEmbed(nn.Module):
         x = self.norm(x)
         return x
 
+
 def get_1d_sincos_pos_embed(embed_dim, pos, cls_token=False):
+    """
+    embed_dim: output dimension for each position
+    pos: a list of positions to be encoded: size (M,)
+    out: (M, D)
+    """
     assert embed_dim % 2 == 0
     omega = np.arange(embed_dim // 2, dtype=float)
     omega /= embed_dim / 2.
-    omega = 1. / 10000**omega
+    omega = 1. / 10000**omega  # (D/2,)
 
-    pos = np.arange(pos)
-    out = np.einsum('m,d->md', pos, omega)
+    pos = np.arange(pos)  # (M,)
+    out = np.einsum('m,d->md', pos, omega)  # (M, D/2)
 
-    emb_sin = np.sin(out)
-    emb_cos = np.cos(out)
+    emb_sin = np.sin(out)  # (M, D/2)
+    emb_cos = np.cos(out)  # (M, D/2)
 
-    pos_embed = np.concatenate([emb_sin, emb_cos], axis=1)
+    pos_embed = np.concatenate([emb_sin, emb_cos], axis=1)  # (M, D)
 
     if cls_token:
         pos_embed = np.concatenate([np.zeros([1, embed_dim]), pos_embed], axis=0)
 
     return pos_embed
 
+
 def adjust_learning_rate(optimizer, epoch, lr, min_lr, max_epochs, warmup_epochs):
+    """Decay the learning rate with half-cycle cosine after warmup."""
     if epoch < warmup_epochs:
-        tmp_lr = lr * epoch / warmup_epochs 
+        tmp_lr = lr * epoch / warmup_epochs
     else:
         tmp_lr = min_lr + (lr - min_lr) * 0.5 * \
             (1. + math.cos(math.pi * (epoch - warmup_epochs) / (max_epochs - warmup_epochs)))
@@ -100,6 +118,7 @@ def adjust_learning_rate(optimizer, epoch, lr, min_lr, max_epochs, warmup_epochs
         else:
             param_group["lr"] = tmp_lr
     return tmp_lr
+
 
 def get_grad_norm_(parameters, norm_type: float = 2.0) -> torch.Tensor:
     if isinstance(parameters, torch.Tensor):
@@ -112,11 +131,17 @@ def get_grad_norm_(parameters, norm_type: float = 2.0) -> torch.Tensor:
     if norm_type == np.inf:
         total_norm = max(p.grad.detach().abs().max().to(device) for p in parameters)
     else:
-        total_norm = torch.norm(torch.stack([torch.norm(p.grad.detach(), norm_type).to(device) for p in parameters]), norm_type)
+        total_norm = torch.norm(
+            torch.stack([torch.norm(p.grad.detach(), norm_type).to(device) for p in parameters]),
+            norm_type
+        )
     return total_norm
 
+
 class NativeScaler:
+
     state_dict_key = "amp_scaler"
+
     def __init__(self):
         self._scaler = torch.cuda.amp.GradScaler()
 
@@ -142,7 +167,9 @@ class NativeScaler:
     def load_state_dict(self, state_dict):
         self._scaler.load_state_dict(state_dict)
 
+
 class MAEDataset(Dataset):
+
     def __init__(self, X, M):
         self.X = X
         self.M = M
@@ -153,8 +180,12 @@ class MAEDataset(Dataset):
     def __getitem__(self, idx: int):
         return self.X[idx], self.M[idx]
 
-def get_dataset(dataset : str, path : str):
-    if dataset in ['climate', 'compression', 'wine', 'yacht', 'spam', 'letter', 'credit', 'raisin', 'bike', 'obesity', 'airfoil', 'blood', 'yeast', 'health', 'review', 'travel']:
+
+def get_dataset(dataset: str, path: str):
+
+    if dataset in ['climate', 'compression', 'wine', 'yacht', 'spam', 'letter', 'credit',
+                   'raisin', 'bike', 'obesity', 'airfoil', 'blood', 'yeast', 'health',
+                   'review', 'travel']:
         df = pd.read_csv(os.path.join(path, 'data', dataset + '.csv'))
         last_col = df.columns[-1]
         y = df[last_col]
@@ -170,6 +201,7 @@ def get_dataset(dataset : str, path : str):
         X, y = load_iris(as_frame=True, return_X_y=True)
 
     return X, y
+
 
 def get_args_parser():
     parser = argparse.ArgumentParser('MAE pre-training', add_help=False)
@@ -200,7 +232,7 @@ def get_args_parser():
                         help='lower lr bound for cyclic schedulers that hit 0')
     parser.add_argument('--warmup_epochs', type=int, default=40, metavar='N', help='epochs to warmup LR')
 
-    parser.add_argument('--path', default='/anonymous/', type=str, help='dataset path')
+    parser.add_argument('--path', default='data/', type=str, help='dataset path')
     parser.add_argument('--exp_name', default='test', type=str, help='experiment name')
 
     parser.add_argument('--device', default='cuda', help='device to use for training / testing')
@@ -211,7 +243,9 @@ def get_args_parser():
 
     return parser
 
+
 if __name__ == '__main__':
     X = torch.tensor([[1, 2, 3, 4]], dtype=torch.float32)
     X = X.unsqueeze(1)
     mask_embed = ActiveEmbed(4, 6)
+    print(mask_embed(X).shape)
