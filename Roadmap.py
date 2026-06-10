@@ -87,7 +87,7 @@ m_combined = torch.min(m_reshaped, dim=2)[0]           # both value and time
 
 # ----------------------------------------------------------------------------
 # Where results come from
-#   pretraining        run_mae_Disp_25_00125.py -> Imputer.py:171  (fit)
+#   pretraining        run_mae.py -> Imputer.py:171  (fit)
 #   single-value recon Imputer.py:307  (transform)            [Table 9, Fig 6]
 #   linear probing     Imputer.py:408  (extract_cls_token)    [Fig 2/5, Tab 4]
 #   feature UMAP       Imputer.py:366 (extract_embeddings)    [Fig 3]
