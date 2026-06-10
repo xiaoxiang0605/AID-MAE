@@ -1,12 +1,17 @@
 # AID-MAE: Learning Representations from Incomplete EHR Data with Dual-Masked Autoencoding
 
-**Update:** The current repo now includes the preprocessing notebook detailing how we transform raw MIMIC-IV events into the model's value-time grid, along with the SQL extraction code and the core model implementation.
 
-We are actively working to expand this repository. A well-documented end-to-end pipeline, together with the evaluation scripts, will be added upon acceptance.
 
-Code for masked autoencoder-based representation learning from incomplete Electronic Health Records Tabular Data.
+## 📌 Latest Update
 
-To run pre-training on EHR data, run `python run_mae_R.py`. Results were generated with PyTorch 2.1.0, timm 1.0.8, scikit-learn 1.2.2, and the dependencies listed below.
+> [!IMPORTANT]
+> **Update:** The repo now includes the preprocessing notebook that converts raw MIMIC-IV events into the model's value-time grid, plus the SQL extraction code and the core model implementation. `Roadmap.py` maps design choices to the exact file and line where they are implemented with verbatim snippets, and links each reported table and figure to the function that produces it. The full set of experiments and a well-documented end-to-end pipeline will be released with the camera-ready.
+
+---
+
+Code for AID-MAE: Learning Representations from Incomplete EHR Data with Dual-Masked Autoencoding
+
+To run pre-training on EHR data, run `python run_mae.py`. Results were generated with PyTorch 2.1.0, timm 1.0.8, scikit-learn 1.2.2, and the dependencies listed below.
 
 The data format used by the model expects pandas DataFrames where missing values are represented as NaN. For EHR time series, the format handles value-time pairs in consecutive columns (values in even indices, times in odd indices). The model processes lab values, vital signs, and vasopressors data with temporal dependencies through combined embeddings that merge value and time information.
 
@@ -21,12 +26,14 @@ joblib==1.2.0
 codecarbon==2.8.2
 
 ## Repository Structure
-- `RMAE.py`: Core masked autoencoder implementation with dual-masking strategies
-- `RImputer.py`: Training and inference wrapper
+- `MAE.py`: Core masked autoencoder implementation with dual-masking strategies
+- `Imputer.py`: Training and inference wrapper
 - `utils.py`: Utility functions and embedding layers
-- `run_mae_R.py`: Training script for EHR datasets
-- `classification_models.py`: Classification heads for downstream tasks
-- `finetune.py`: Fine-tuning pipeline with hyperparameter search
-- `probing.py`: Linear probing evaluation script
+- `run_mae.py`: Training script for EHR datasets
 - `Preprocess.ipynb`: Preprocessing notebook
 - `chartevents_bigquery.sql`: BigQuery extraction for MIMIC-IV events
+- `Roadmap.py`: Maps each paper claim to its implementation (file, line, verbatim snippet) and the table/figure to its producing function
+- `classification_models.py`: Classification heads for downstream tasks (coming with camera-ready)
+- `finetune.py`: Fine-tuning pipeline with hyperparameter search (coming with camera-ready)
+- `probing.py`: Linear probing evaluation script (coming with camera-ready)
+
