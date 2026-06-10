@@ -5,7 +5,7 @@
 ## 📌 Latest Update
 
 > [!IMPORTANT]
-> **Update:** The repo now includes the preprocessing notebook that converts raw MIMIC-IV events into the model's value-time grid, plus the SQL extraction code and the core model implementation. `Roadmap.py` maps design choices to the exact file and line where they are implemented with verbatim snippets, and links each reported table and figure to the function that produces it. The full set of experiments and a well-documented end-to-end pipeline will be released with the camera-ready.
+> The repo now includes the preprocessing notebook that converts raw MIMIC-IV events into the model's value-time grid, plus the SQL extraction code and the core model implementation. `Roadmap.py` maps design choices to the exact file and line where they are implemented with verbatim snippets, and links each reported table and figure to the function that produces it. The full set of experiments and a well-documented end-to-end pipeline will be released with the camera-ready.
 
 ---
 
